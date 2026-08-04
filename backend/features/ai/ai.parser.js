@@ -2,74 +2,477 @@ const cleanQuestion = (text = "") => {
   return text.replace(/^["']|["']$/g, "").trim();
 };
 
+const normalizeStringArray = (value) => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
+const extractJson = (content) => {
+  if (typeof content !== "string") {
+    throw new Error(
+      "AI response must be a string."
+    );
+  }
+
+  let cleaned = content.trim();
+
+  cleaned = cleaned
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  const firstBrace =
+    cleaned.indexOf("{");
+
+  const lastBrace =
+    cleaned.lastIndexOf("}");
+
+  if (
+    firstBrace === -1 ||
+    lastBrace === -1 ||
+    lastBrace <= firstBrace
+  ) {
+    throw new Error(
+      "No valid JSON object was found."
+    );
+  }
+
+  const jsonContent = cleaned.slice(
+    firstBrace,
+    lastBrace + 1
+  );
+
+  return JSON.parse(jsonContent);
+};
+
 const parseResumeAnalysis = (content) => {
   try {
-    const parsed = JSON.parse(content);
+    const parsed = extractJson(content);
 
     return {
-      candidateName: parsed.candidateName || "",
+      candidateName:
+        typeof parsed.candidateName ===
+        "string"
+          ? parsed.candidateName.trim()
+          : "",
 
-      recommendedRole: parsed.recommendedRole || "",
+      recommendedRole:
+        typeof parsed.recommendedRole ===
+        "string"
+          ? parsed.recommendedRole.trim()
+          : "",
 
-      alternateRoles: Array.isArray(parsed.alternateRoles)
-        ? parsed.alternateRoles
-        : [],
+      alternateRoles:
+        normalizeStringArray(
+          parsed.alternateRoles
+        ),
 
-      experience:
-        typeof parsed.experience === "number"
-          ? parsed.experience
-          : Number(parsed.experience) || 0,
+      experience: Number.isFinite(
+        Number(parsed.experience)
+      )
+        ? Math.max(
+            0,
+            Number(parsed.experience)
+          )
+        : 0,
 
-      seniority: parsed.seniority || "",
+      seniority:
+        typeof parsed.seniority ===
+        "string"
+          ? parsed.seniority.trim()
+          : "",
 
-      skills: Array.isArray(parsed.skills)
-        ? parsed.skills
-        : [],
+      skills: normalizeStringArray(
+        parsed.skills
+      ),
 
-      techStack: Array.isArray(parsed.techStack)
-        ? parsed.techStack
-        : [],
+      techStack: normalizeStringArray(
+        parsed.techStack
+      ),
 
-      projects: Array.isArray(parsed.projects)
-        ? parsed.projects
-        : [],
+      projects: normalizeStringArray(
+        parsed.projects
+      ),
 
-      strengths: Array.isArray(parsed.strengths)
-        ? parsed.strengths
-        : [],
+      strengths: normalizeStringArray(
+        parsed.strengths
+      ),
 
-      weakAreas: Array.isArray(parsed.weakAreas)
-        ? parsed.weakAreas
-        : [],
+      weakAreas: normalizeStringArray(
+        parsed.weakAreas
+      ),
 
-      interviewFocus: Array.isArray(parsed.interviewFocus)
-        ? parsed.interviewFocus
-        : [],
+      interviewFocus:
+        normalizeStringArray(
+          parsed.interviewFocus
+        ),
     };
   } catch (error) {
-    throw new Error("Invalid resume analysis JSON.");
+    console.error(
+      "Resume analysis parsing failed:",
+      error.message
+    );
+
+    console.error(
+      "Raw resume analysis response:",
+      content
+    );
+
+    throw new Error(
+      "Invalid resume analysis JSON."
+    );
   }
 };
 
 const parseInterviewQuestion = (content) => {
   try {
-    const parsed = JSON.parse(content);
+    const parsed = extractJson(content);
+
+    const question = cleanQuestion(
+      typeof parsed.question === "string"
+        ? parsed.question
+        : ""
+    );
+
+    if (!question) {
+      throw new Error(
+        "Question is missing."
+      );
+    }
+
+    const allowedDifficulties = [
+      "easy",
+      "medium",
+      "hard",
+    ];
+
+    const parsedDifficulty =
+      typeof parsed.difficulty ===
+      "string"
+        ? parsed.difficulty
+            .trim()
+            .toLowerCase()
+        : "medium";
 
     return {
-      question: cleanQuestion(parsed.question || ""),
+      question,
 
-      topic: parsed.topic || "",
+      topic:
+        typeof parsed.topic === "string"
+          ? parsed.topic.trim()
+          : "General",
+
+      difficulty:
+        allowedDifficulties.includes(
+          parsedDifficulty
+        )
+          ? parsedDifficulty
+          : "medium",
 
       expectedAnswer:
-        parsed.expectedAnswer || "",
+        typeof parsed.expectedAnswer ===
+        "string"
+          ? parsed.expectedAnswer.trim()
+          : "",
 
-      hints: Array.isArray(parsed.hints)
-        ? parsed.hints
-        : [],
+      hints: normalizeStringArray(
+        parsed.hints
+      ),
+
+      generationReason:
+        typeof parsed.generationReason ===
+        "string"
+          ? parsed.generationReason.trim()
+          : typeof parsed.reason === "string"
+          ? parsed.reason.trim()
+          : "",
     };
   } catch (error) {
+    console.error(
+      "Interview question parsing failed:",
+      error.message
+    );
+
+    console.error(
+      "Raw interview question response:",
+      content
+    );
+
     throw new Error(
       "Invalid interview question JSON."
+    );
+  }
+};
+
+const parseAnswerEvaluation = (content) => {
+  try {
+    const parsed = extractJson(content);
+
+    const numericScore = Number(
+      parsed.score
+    );
+
+    return {
+      score: Number.isFinite(
+        numericScore
+      )
+        ? Math.max(
+            0,
+            Math.min(
+              10,
+              numericScore
+            )
+          )
+        : 0,
+
+      feedback:
+        typeof parsed.feedback ===
+        "string"
+          ? parsed.feedback.trim()
+          : "",
+
+      idealAnswer:
+        typeof parsed.idealAnswer ===
+        "string"
+          ? parsed.idealAnswer.trim()
+          : "",
+
+      strengths:
+        normalizeStringArray(
+          parsed.strengths
+        ),
+
+      improvements:
+        normalizeStringArray(
+          parsed.improvements
+        ),
+
+      followUpNeeded:
+        typeof parsed.followUpNeeded ===
+        "boolean"
+          ? parsed.followUpNeeded
+          : false,
+    };
+  } catch (error) {
+    console.error(
+      "Answer evaluation parsing failed:",
+      error.message
+    );
+
+    console.error(
+      "Raw answer evaluation response:",
+      content
+    );
+
+    throw new Error(
+      "Invalid answer evaluation JSON."
+    );
+  }
+};
+
+const parseNextInterviewQuestion = (
+  content
+) => {
+  try {
+    const parsed = extractJson(content);
+
+    const question = cleanQuestion(
+      typeof parsed.question === "string"
+        ? parsed.question
+        : ""
+    );
+
+    if (!question) {
+      throw new Error(
+        "Question is missing."
+      );
+    }
+
+    const allowedDifficulties = [
+      "easy",
+      "medium",
+      "hard",
+    ];
+
+    const parsedDifficulty =
+      typeof parsed.difficulty ===
+      "string"
+        ? parsed.difficulty
+            .trim()
+            .toLowerCase()
+        : "medium";
+
+    return {
+      question,
+
+      topic:
+        typeof parsed.topic === "string"
+          ? parsed.topic.trim()
+          : "General",
+
+      difficulty:
+        allowedDifficulties.includes(
+          parsedDifficulty
+        )
+          ? parsedDifficulty
+          : "medium",
+
+      expectedAnswer:
+        typeof parsed.expectedAnswer ===
+        "string"
+          ? parsed.expectedAnswer.trim()
+          : "",
+
+      hints:
+        normalizeStringArray(
+          parsed.hints
+        ),
+
+      generationReason:
+        typeof parsed.generationReason ===
+        "string"
+          ? parsed.generationReason.trim()
+          : typeof parsed.reason === "string"
+          ? parsed.reason.trim()
+          : "",
+    };
+  } catch (error) {
+    console.error(
+      "Next interview question parsing failed:",
+      error.message
+    );
+
+    console.error(
+      "Raw next question response:",
+      content
+    );
+
+    throw new Error(
+      "Invalid next interview question JSON."
+    );
+  }
+};
+
+const parseInterviewReport = (content) => {
+  try {
+    const parsed = extractJson(content);
+
+    const numericScore = Number(
+      parsed.overallScore
+    );
+
+    const overallScore =
+      Number.isFinite(numericScore)
+        ? Math.min(
+            10,
+            Math.max(
+              0,
+              numericScore
+            )
+          )
+        : 0;
+
+    const allowedRecommendations = [
+      "Strong Hire",
+      "Hire",
+      "Borderline",
+      "No Hire",
+    ];
+
+    const recommendation =
+      allowedRecommendations.includes(
+        parsed.recommendation
+      )
+        ? parsed.recommendation
+        : "Borderline";
+
+    const topicScores =
+      Array.isArray(parsed.topicScores)
+        ? parsed.topicScores
+            .map((item) => {
+              const topicScore =
+                Number(item?.score);
+
+              return {
+                topic:
+                  typeof item?.topic ===
+                  "string"
+                    ? item.topic.trim()
+                    : "",
+
+                score:
+                  Number.isFinite(
+                    topicScore
+                  )
+                    ? Math.min(
+                        10,
+                        Math.max(
+                          0,
+                          topicScore
+                        )
+                      )
+                    : 0,
+              };
+            })
+            .filter(
+              (item) => item.topic
+            )
+        : [];
+
+    return {
+      overallScore,
+
+      overallFeedback:
+        typeof parsed.overallFeedback ===
+        "string"
+          ? parsed.overallFeedback.trim()
+          : "",
+
+      recommendation,
+
+      strengthSummary:
+        normalizeStringArray(
+          parsed.strengthSummary
+        ),
+
+      improvementSummary:
+        normalizeStringArray(
+          parsed.improvementSummary
+        ),
+
+      learningRoadmap:
+        normalizeStringArray(
+          parsed.learningRoadmap
+        ),
+
+      performanceSummary:
+        typeof parsed.performanceSummary ===
+        "string"
+          ? parsed.performanceSummary.trim()
+          : "",
+
+      topicScores,
+    };
+  } catch (error) {
+    console.error(
+      "Interview report parsing failed:",
+      error.message
+    );
+
+    console.error(
+      "Raw interview report response:",
+      content
+    );
+
+    throw new Error(
+      "Invalid interview report JSON."
     );
   }
 };
@@ -78,4 +481,7 @@ module.exports = {
   cleanQuestion,
   parseResumeAnalysis,
   parseInterviewQuestion,
+  parseAnswerEvaluation,
+  parseNextInterviewQuestion,
+  parseInterviewReport,
 };

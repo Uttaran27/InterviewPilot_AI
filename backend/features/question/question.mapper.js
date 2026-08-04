@@ -14,9 +14,14 @@ const mapQuestion = (question) => {
 
     hints: question.hints,
 
+    generationReason:
+      question.generationReason,
+
     isAnswered: question.isAnswered,
 
     createdAt: question.createdAt,
+
+    updatedAt: question.updatedAt,
   };
 };
 

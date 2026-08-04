@@ -4,15 +4,33 @@ const router = express.Router();
 
 const upload = require("../../config/multer");
 
-const {protect} = require("../../middleware/authMiddleware");
+const {
+  protect,
+} = require("../../middleware/authMiddleware");
 
-const { uploadResume } = require("./resume.controller");
+const {
+  uploadResume,
+  getLatestResume,
+  getResumeHistory,
+} = require("./resume.controller");
 
 router.post(
   "/upload",
   protect,
   upload.single("resume"),
   uploadResume
+);
+
+router.get(
+  "/latest",
+  protect,
+  getLatestResume
+);
+
+router.get(
+  "/",
+  protect,
+  getResumeHistory
 );
 
 module.exports = router;

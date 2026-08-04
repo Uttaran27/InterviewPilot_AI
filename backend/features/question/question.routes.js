@@ -23,4 +23,11 @@ router.post(
   questionController.generateFirstQuestion
 );
 
+router.post(
+  "/:interviewId/next",
+  protect,
+  validate(interviewIdSchema, "params"),
+  questionController.generateNextQuestion
+);
+
 module.exports = router;

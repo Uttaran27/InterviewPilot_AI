@@ -33,9 +33,31 @@ const updateResumeStatus = async (resumeId, status) => {
   );
 };
 
+const getLatestResumeByUser = async (
+  userId
+) => {
+  return Resume.findOne({
+    user: userId,
+  }).sort({
+    createdAt: -1,
+  });
+};
+
+const getUserResumes = async (
+  userId
+) => {
+  return Resume.find({
+    user: userId,
+  }).sort({
+    createdAt: -1,
+  });
+};
+
 module.exports = {
   createResume,
   getResumeById,
   updateAIProfile,
   updateResumeStatus,
+  getLatestResumeByUser,
+  getUserResumes,
 };

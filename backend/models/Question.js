@@ -11,6 +11,7 @@ const questionSchema = new mongoose.Schema(
     questionNumber: {
       type: Number,
       required: true,
+      min: 1,
     },
 
     question: {
@@ -21,23 +22,31 @@ const questionSchema = new mongoose.Schema(
 
     topic: {
       type: String,
-      default: "",
+      default: "General",
+      trim: true,
     },
 
     difficulty: {
       type: String,
-      enum: ["Easy", "Medium", "Hard"],
-      default: "Medium",
+      enum: ["easy", "medium", "hard"],
+      default: "medium",
     },
 
     expectedAnswer: {
       type: String,
       default: "",
+      trim: true,
     },
 
     hints: {
       type: [String],
       default: [],
+    },
+
+    generationReason: {
+      type: String,
+      default: "",
+      trim: true,
     },
 
     isAnswered: {
@@ -47,6 +56,16 @@ const questionSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+  }
+);
+
+questionSchema.index(
+  {
+    interview: 1,
+    questionNumber: 1,
+  },
+  {
+    unique: true,
   }
 );
 

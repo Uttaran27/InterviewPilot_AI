@@ -3,11 +3,17 @@ const axios = require("axios");
 const {
   buildResumeAnalysisPrompt,
   buildFirstInterviewQuestionPrompt,
+  buildAnswerEvaluationPrompt,
+  buildNextInterviewQuestionPrompt,
+  buildInterviewReportPrompt,
 } = require("./ai.prompts");
 
 const {
   parseResumeAnalysis,
   parseInterviewQuestion,
+  parseAnswerEvaluation,
+  parseNextInterviewQuestion,
+  parseInterviewReport,
 } = require("./ai.parser");
 
 const OPENROUTER_URL =
@@ -52,7 +58,16 @@ const callOpenRouter = async (
       );
     }
 
-    return response.data.choices[0].message.content;
+    const content =
+      response.data.choices[0]?.message?.content;
+
+    if (!content) {
+      throw new Error(
+        "OpenRouter returned an empty response."
+      );
+    }
+
+    return content;
   } catch (error) {
     console.error(
       "OpenRouter Error:",
@@ -93,7 +108,78 @@ const generateFirstQuestion = async (
   return parseInterviewQuestion(content);
 };
 
+const evaluateAnswer = async ({
+  question,
+  expectedAnswer,
+  candidateAnswer,
+  topic,
+  difficulty,
+}) => {
+  const prompt = buildAnswerEvaluationPrompt({
+    question,
+    expectedAnswer,
+    candidateAnswer,
+    topic,
+    difficulty,
+  });
+
+  const content = await callOpenRouter(prompt, {
+    temperature: 0.2,
+  });
+
+  return parseAnswerEvaluation(content);
+};
+
+const generateNextQuestion = async ({
+  interview,
+  previousQuestions,
+  latestEvaluation,
+}) => {
+  const prompt =
+    buildNextInterviewQuestionPrompt({
+      interview,
+      aiProfile:
+        interview.aiProfileSnapshot,
+      previousQuestions,
+      latestEvaluation,
+    });
+
+  const content = await callOpenRouter(
+    prompt,
+    {
+      temperature: 0.6,
+    }
+  );
+
+  return parseNextInterviewQuestion(
+    content
+  );
+};
+
+const generateInterviewReport = async ({
+  interview,
+  questionsAndAnswers,
+}) => {
+  const prompt =
+    buildInterviewReportPrompt({
+      interview,
+      questionsAndAnswers,
+    });
+
+  const content = await callOpenRouter(
+    prompt,
+    {
+      temperature: 0.3,
+    }
+  );
+
+  return parseInterviewReport(content);
+};
+
 module.exports = {
   analyzeResume,
   generateFirstQuestion,
+  evaluateAnswer,
+  generateNextQuestion,
+  generateInterviewReport,
 };
